@@ -104,6 +104,42 @@ test('an unknown skin value falls back to cottage instead of rendering nothing',
   });
 });
 
+test('wrapped label lines are set close together, not a line-height apart', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      await window.boot({}, 'all');
+      await window.setState('person.ryan', 'School of Witchcraft and Wizardry');
+      window.freeze();
+      const wrapped = window.lineReport().filter(row => row.lines > 1);
+      return {wrapped, factor: window.card.lineStepFactor, className: window.card.skin};
+    })()`);
+    assert.equal(result.factor, 0.85, 'the default gap factor must be the tightened one');
+    assert.ok(result.wrapped.length >= 1, 'the long label must actually wrap');
+    for (const row of result.wrapped) {
+      // Step is a multiple of the measured line box; 1.58 was the old setting
+      // the user reported as too airy.
+      assert.ok(row.ratio < 1.2, `${row.zone} lines sit ${row.ratio.toFixed(2)}em apart`);
+      assert.ok(row.ratio > 1.0, `${row.zone} lines must not collide (${row.ratio.toFixed(2)}em)`);
+    }
+  });
+});
+
+test('line_step is configurable and clamped to a readable range', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      const values = [];
+      for (const requested of [0.4, 0.85, 1.2]) {
+        await window.boot({line_step: requested}, 'all');
+        values.push(window.card.lineStepFactor);
+      }
+      await window.boot({line_step: 'not a number'}, 'all');
+      values.push(window.card.lineStepFactor);
+      return values;
+    })()`);
+    assert.deepEqual(result, [0.7, 0.85, 1.2, 0.85]);
+  });
+});
+
 test('label layout from zoneLayout survives the skin (long labels still wrap)', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {

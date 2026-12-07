@@ -741,6 +741,12 @@ class WizardClockCard extends HTMLElement {
       rim: config.rim_colour || "#33452f",
       brass: config.brass_colour || "#8a6a38"
     };
+
+    // Radial distance between wrapped label baselines, as a multiple of the
+    // measured line height. Below ~0.9 the glyphs start to collide; 1.2 (the
+    // original value) left a visible gap between every wrapped line.
+    const step = config.line_step === undefined ? 0.85 : Number(config.line_step);
+    this.lineStepFactor = Number.isFinite(step) ? Math.min(1.3, Math.max(0.7, step)) : 0.85;
     this.min_location_slots = this.config.min_location_slots ? this.config.min_location_slots : 0;
     
     if (this.config.shaft_colour){
@@ -859,7 +865,7 @@ class WizardClockCard extends HTMLElement {
       outerBaseline = Math.min(outerBaseline,
         Math.sqrt(Math.max(0, outerLimit * outerLimit - glyph.tangent * glyph.tangent)) - glyph.out);
     }
-    const lineStep = (layout.lineHeight || layout.fontSize * 1.2) * 1.2;
+    const lineStep = (layout.lineHeight || layout.fontSize * 1.2) * this.lineStepFactor;
     let innerRadius = radius;
     for (let i = 0; i < lines.length; i++) {
       const radialIndex = reverseRadialOrder ? lines.length - 1 - i : i;
@@ -878,7 +884,6 @@ class WizardClockCard extends HTMLElement {
     const totalZones = zones.length;
     const zoneAngle = (Math.PI * 2) / totalZones;
     const allowedAngle = zoneAngle * allowedAngleFactor;
-    const lineSpacingFactor = 0.2; // spacing between lines as fraction of lineHeight
 
     // Helper to measure text dimensions
     const measure = (txt, fontSize) => {
@@ -971,7 +976,7 @@ class WizardClockCard extends HTMLElement {
         while (fontSize > minFontSize) {
           const dim1 = measure(line1, fontSize);
           const dim2 = measure(line2, fontSize);
-          const spacing = Math.max(dim1.height, dim2.height) * (1 + lineSpacingFactor);
+          const spacing = Math.max(dim1.height, dim2.height) * this.lineStepFactor;
           const r1 = radius - dim1.height - (reverseRadialOrder ? spacing : 0);
           const r2 = radius - dim2.height - (reverseRadialOrder ? 0 : spacing);
           if (r1 <= 0 || r2 <= 0) { fontSize = minFontSize; break; }
@@ -987,7 +992,7 @@ class WizardClockCard extends HTMLElement {
           // Check at min
           const dim1 = measure(line1, minFontSize);
           const dim2 = measure(line2, minFontSize);
-          const spacing = Math.max(dim1.height, dim2.height) * (1 + lineSpacingFactor);
+          const spacing = Math.max(dim1.height, dim2.height) * this.lineStepFactor;
           const r1 = radius - dim1.height - (reverseRadialOrder ? spacing : 0);
           const r2 = radius - dim2.height - (reverseRadialOrder ? 0 : spacing);
           if (r1 > 0 && r2 > 0 && (dim1.width / r1) <= allowedAngle && (dim2.width / r2) <= allowedAngle) {
@@ -1033,7 +1038,7 @@ class WizardClockCard extends HTMLElement {
           const lineHeight = Math.max(...dimensions.map(dim => dim.height));
           const fits = dimensions.every((dim, index) => {
             const radialIndex = reverseRadialOrder ? lines.length - 1 - index : index;
-            const baselineRadius = radius - dim.height - radialIndex * lineHeight * (1 + lineSpacingFactor);
+            const baselineRadius = radius - dim.height - radialIndex * lineHeight * this.lineStepFactor;
             return baselineRadius > 0 && dim.width / baselineRadius <= allowedAngle;
           });
           if (fits) {
@@ -1242,7 +1247,7 @@ class WizardClockCard extends HTMLElement {
             // Use the same precomputed ink geometry for the drawn baseline
             // and for hand clearance. Lower-half lines retain reading order.
             var radialIndex = inwardFacing ? lineIdx : zoneLines.length - 1 - lineIdx;
-            var baselineRadius = geometry.outerBaseline - (lineHeight || zoneFontSize * 1.2) * 1.2 * radialIndex;
+            var baselineRadius = geometry.outerBaseline - (lineHeight || zoneFontSize * 1.2) * this.lineStepFactor * radialIndex;
             if (baselineRadius <= 0) break;
 
             // rotate 50% of total angle for center alignment
@@ -1312,7 +1317,7 @@ class WizardClockCard extends HTMLElement {
       const label = this.zoneLayout[i];
       if (!label || !label.lines.join('').trim()) continue;
       const inner = label.inkGeometry ? label.inkGeometry.innerRadius :
-        radius - label.lineHeight * (1.5 + 1.2 * (label.lines.length - 1));
+        radius - label.lineHeight * (1.5 + this.lineStepFactor * (label.lines.length - 1));
       const labelLimit = Math.max(radius * 0.15, inner - badgeRadius - gap);
       const distance = Math.abs(Math.atan2(Math.sin(angle - i * zoneAngle), Math.cos(angle - i * zoneAngle)));
       const badgeAngle = Math.asin(Math.min(1, (badgeRadius + gap) / Math.max(radius * 0.15, inner)));

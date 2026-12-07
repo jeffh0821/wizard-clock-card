@@ -69,6 +69,7 @@ Use this repository as a custom repository in HACS.
 
 * skin (optional): `cottage` (default) draws the forged gothic hands on an aged parchment dial; `classic` keeps the original flat card rendering
 * parchment_colour, ink_colour, rim_colour, brass_colour (optional): override the cottage skin's parchment, label ink, painted rim and brass band
+* line_step (optional): spacing between wrapped location lines, as a multiple of the measured line height. Defaults to `0.85` (tight); `1.2` reproduces the original airy spacing. Clamped to 0.7–1.3.
 * A person's `entity_picture` (or a per-wizard `picture`) is drawn as an upright portrait at the tip of their hand. When a picture is visible the hand carries no name; when a picture is missing, still loading or fails to load, the name stays on the hand.
 
 ```

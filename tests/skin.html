@@ -74,6 +74,24 @@ window.setState = function (entity, location) {
   return new Promise(resolve => setTimeout(() => requestAnimationFrame(() => resolve(true)), 900));
 };
 
+window.lineReport = function () {
+  return card.zones.map((zone, index) => {
+    const layout = (card.zoneLayout || [])[index];
+    if (!layout || !layout.lines.join('').trim()) return null;
+    const step = (layout.lineHeight || layout.fontSize * 1.2) * card.lineStepFactor;
+    return {
+      zone,
+      lines: layout.lines.length,
+      fontSize: layout.fontSize,
+      lineHeight: layout.lineHeight,
+      step,
+      ratio: step / layout.fontSize,
+      outerBaseline: layout.inkGeometry ? layout.inkGeometry.outerBaseline : null,
+      innerRadius: layout.inkGeometry ? layout.inkGeometry.innerRadius : null
+    };
+  }).filter(Boolean);
+};
+
 window.freeze = function () {
   card.currentstate.forEach((item, index) => {
     item.pos = card.targetstate[index].pos;
