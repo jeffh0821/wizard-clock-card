@@ -8,7 +8,7 @@ async function run(fn) {
   return withLocalServer(origin => withBrowserPage(origin + PAGE, fn));
 }
 
-test('cottage skin is the default and draws forged gothic hands', async () => {
+test('cottage skin is the default and gives every hand a forged locket', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {
       await window.boot({}, 'all');
@@ -17,7 +17,8 @@ test('cottage skin is the default and draws forged gothic hands', async () => {
     assert.equal(result.skin, 'cottage');
     assert.equal(result.hands.length, 4);
     for (const hand of result.hands) {
-      assert.equal(hand.kind, 'gothic', 'a loaded portrait must get a gothic hand');
+      assert.equal(hand.kind, 'gothic', 'every cottage hand uses the gothic silhouette');
+      assert.ok(hand.badgeRadius > 0, 'every hand reserves locket clearance');
       assert.ok(hand.evenodd >= 1, `expected a pierced evenodd fill, got ${hand.evenodd}`);
       assert.ok(hand.subpaths >= 4, `expected body + gothic cutouts, got ${hand.subpaths} subpaths`);
       assert.ok(hand.fillRects >= 2, `expected both chiseled bevel facets, got ${hand.fillRects}`);
@@ -27,56 +28,111 @@ test('cottage skin is the default and draws forged gothic hands', async () => {
   });
 });
 
-test('a visible portrait replaces the name; no name is drawn for a loaded picture', async () => {
+test('a visible portrait fills the locket, so no initials and no name are drawn', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {
       await window.boot({}, 'all');
       const m = window.metrics();
-      return {names: m.names, portraits: m.portraits};
+      return {texts: m.texts, portraits: m.portraits};
     })()`);
     assert.deepEqual(result.portraits, [true, true, true, true]);
-    assert.deepEqual(result.names, {Elle: 0, Jeff: 0, Kelly: 0, Ryan: 0});
+    for (const initials of ['E', 'J', 'K', 'R']) {
+      assert.equal(result.texts[initials], undefined, `initials ${initials} must not appear over a picture`);
+    }
+    for (const name of ['Elle', 'Jeff', 'Kelly', 'Ryan']) {
+      assert.equal(result.texts[name], undefined, `the name ${name} must not be repeated on the hand`);
+    }
   });
 });
 
-test('missing pictures keep the name on a gothic blade hand', async () => {
+test('a missing picture gets the same hand with initials in the locket', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {
       await window.boot({}, 'none');
       return window.metrics();
     })()`);
     assert.deepEqual(result.portraits, [false, false, false, false]);
-    assert.deepEqual(result.names, {Elle: 1, Jeff: 1, Kelly: 1, Ryan: 1});
     assert.equal(result.hands.length, 4);
     for (const hand of result.hands) {
-      assert.equal(hand.kind, 'blade');
-      assert.equal(hand.evenodd, 0, 'the name-bearing blade carries no pierced windows');
+      assert.equal(hand.kind, 'gothic', 'a hand without a picture is not a different shape');
+      assert.ok(hand.badgeRadius > 0, 'the locket still reserves clearance');
+      assert.ok(hand.evenodd >= 1, 'it keeps the pierced tracery too');
+    }
+    for (const initials of ['E', 'J', 'K', 'R']) {
+      assert.equal(result.texts[initials], 1, `expected the monogram ${initials} exactly once`);
+    }
+    for (const name of ['Elle', 'Jeff', 'Kelly', 'Ryan']) {
+      assert.equal(result.texts[name], undefined, 'the full name must not be drawn on the hand');
     }
   });
 });
 
-test('a picture that fails to load falls back to the name, per person', async () => {
+test('a picture that fails to load degrades to its monogram, per person', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {
       await window.boot({}, 'broken');
       return window.metrics();
     })()`);
     assert.equal(result.portraits[1], false, 'the broken URL must not produce a portrait');
-    assert.equal(result.names.Jeff, 1, 'only the failed picture falls back to a name');
-    assert.equal(result.names.Elle, 0);
-    assert.equal(result.hands.filter(hand => hand.kind === 'blade').length, 1);
+    assert.equal(result.texts.J, 1, 'the failed picture falls back to its initials');
+    assert.equal(result.texts.E, undefined, 'a loaded picture still shows no initials');
+    assert.equal(result.hands.filter(hand => hand.kind === 'gothic').length, 4);
   });
 });
 
-test('the stepped portrait bezel stays within the hand tip clearance', async () => {
+test('initials come from the configured name, two words at most', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {
       await window.boot({}, 'all');
+      const card = window.card;
+      return {
+        single: card.initialsFor('Elle'),
+        pair: card.initialsFor('Jeffrey Hornak'),
+        three: card.initialsFor('Mary Jane Watson'),
+        padded: card.initialsFor('  kelly   hornak '),
+        empty: card.initialsFor(''),
+        missing: card.initialsFor(null)
+      };
+    })()`);
+    assert.deepEqual(result, {single: 'E', pair: 'JH', three: 'MJ', padded: 'KH', empty: '?', missing: '?'});
+  });
+});
+
+test('the monogram ink fits inside its locket, at every card size', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      await window.boot({}, 'none');
+      const card = window.card, ctx = card.ctx;
+      const fits = [];
+      for (const br of [8, 18, 40]) {
+        for (const initials of ['E', 'JH', 'MJ']) {
+          ctx.save();
+          ctx.font = monogramFontSize(br, initials) + 'px ' + card.selectedFont;
+          const width = ctx.measureText(initials).width;
+          ctx.restore();
+          // The face disc is 2*(br - 0.6) across, less the rim bevel.
+          fits.push({br, initials, width: +width.toFixed(1), disc: +(2 * (br - 0.6) - 3).toFixed(1)});
+        }
+      }
+      return fits;
+    })()`);
+    assert.equal(result.length, 9);
+    for (const row of result) {
+      assert.ok(row.width <= row.disc,
+        `${row.initials} at r=${row.br} is ${row.width}px wide in a ${row.disc}px disc`);
+    }
+  });
+});
+
+test('the stepped locket bezel stays within the hand tip clearance', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      await window.boot({}, 'mixed');
       return window.metrics();
     })()`);
     for (const hand of result.hands) {
       const near = result.arcs.filter(r => r >= hand.badgeRadius - 0.01 && r <= hand.badgeRadius + 2.5);
-      assert.ok(near.length >= 1, `expected a bezel arc around r=${hand.badgeRadius}`);
+      assert.ok(near.length >= 1, `expected a locket arc around r=${hand.badgeRadius}`);
     }
   });
 });
@@ -88,8 +144,10 @@ test('skin: classic restores the original flat hands and always names them', asy
       return window.metrics();
     })()`);
     assert.equal(result.skin, 'classic');
-    assert.equal(result.hands.length, 0, 'classic never calls the gothic painters');
-    assert.deepEqual(result.names, {Elle: 1, Jeff: 1, Kelly: 1, Ryan: 1});
+    assert.equal(result.hands.length, 0, 'classic never calls the gothic painter');
+    for (const name of ['Elle', 'Jeff', 'Kelly', 'Ryan']) {
+      assert.equal(result.texts[name], 1, `classic still writes the name ${name} on the hand`);
+    }
   });
 });
 
@@ -111,7 +169,7 @@ test('wrapped label lines are set close together, not a line-height apart', asyn
       await window.setState('person.ryan', 'School of Witchcraft and Wizardry');
       window.freeze();
       const wrapped = window.lineReport().filter(row => row.lines > 1);
-      return {wrapped, factor: window.card.lineStepFactor, className: window.card.skin};
+      return {wrapped, factor: window.card.lineStepFactor};
     })()`);
     assert.equal(result.factor, 0.85, 'the default gap factor must be the tightened one');
     assert.ok(result.wrapped.length >= 1, 'the long label must actually wrap');

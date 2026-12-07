@@ -104,7 +104,7 @@ window.freeze = function () {
 window.metrics = function () {
   window.freeze();
   const ctx = card.ctx;
-  const names = Object.fromEntries(PEOPLE.map(person => [person.name, 0]));
+  const texts = {};
   const hands = [];
   const arcs = [];
   let recording = false, subpaths = 0, fills = 0, evenodd = 0, fillRects = 0, maxY = 0;
@@ -125,10 +125,10 @@ window.metrics = function () {
   ctx.quadraticCurveTo = function (x1, y1, x, y) { track(y1); track(y); return original.quadraticCurveTo.call(this, x1, y1, x, y); };
   ctx.fill = function (...a) { if (recording) { fills++; if (a[0] === 'evenodd') evenodd++; } return original.fill.apply(this, a); };
   ctx.fillRect = function (...a) { if (recording) fillRects++; return original.fillRect.apply(this, a); };
-  ctx.fillText = function (text, ...rest) { if (names[text] !== undefined) names[text]++; return original.fillText.call(this, text, ...rest); };
+  ctx.fillText = function (text, ...rest) { texts[text] = (texts[text] || 0) + 1; return original.fillText.call(this, text, ...rest); };
   ctx.arc = function (x, y, r, ...rest) { arcs.push(r); return original.arc.call(this, x, y, r, ...rest); };
 
-  const shaped = {hand: window.gothicHand, blade: window.gothicBlade};
+  const shaped = {hand: window.gothicHand};
   window.gothicHand = function (c, pos, length, width, br, metal) {
     recording = true; subpaths = 0; fills = 0; evenodd = 0; fillRects = 0; maxY = 0;
     const out = shaped.hand.apply(this, arguments);
@@ -136,23 +136,15 @@ window.metrics = function () {
     hands.push({kind: 'gothic', length, width, badgeRadius: br, subpaths, fills, evenodd, fillRects, maxY, metal});
     return out;
   };
-  window.gothicBlade = function (c, pos, length, width, metal) {
-    recording = true; subpaths = 0; fills = 0; evenodd = 0; fillRects = 0; maxY = 0;
-    const out = shaped.blade.apply(this, arguments);
-    recording = false;
-    hands.push({kind: 'blade', length, width, badgeRadius: 0, subpaths, fills, evenodd, fillRects, maxY, metal});
-    return out;
-  };
 
   card.drawClock();
 
   window.gothicHand = shaped.hand;
-  window.gothicBlade = shaped.blade;
   Object.assign(ctx, original);
 
   return {
     skin: card.skin,
-    names,
+    texts,
     hands,
     arcs,
     radius: card.radius,

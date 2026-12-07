@@ -516,55 +516,81 @@ function gothicHand(ctx, pos, length, width, badgeRadius, metalKey) {
   ctx.restore();
 }
 
-// Name-bearing hand for a missing, loading or failed portrait.
-function gothicBlade(ctx, pos, length, width, metalKey) {
+// One initial can fill the disc; two need room to sit side by side. Exported so
+// the fit can be asserted rather than eyeballed.
+function monogramFontSize(br, initials) {
+  return Math.round(br * 1.34 * (String(initials).length > 1 ? 0.78 : 1));
+}
+
+// The locket at the tip of every cottage hand: a portrait when one is
+// available, otherwise the person's initials in the same forged setting.
+function cottageLocket(ctx, pos, length, br, raster, initials, font, onImageError) {
   ctx.save();
-  ctx.rotate(pos);
-  const h = width * .62;
-  const y = t => -length * t;
-  const colours = GOTHIC_METALS[metalKey] || GOTHIC_METALS.steel;
+  ctx.translate(Math.sin(pos) * length, -Math.cos(pos) * length);
+
+  // Stepped forged bezel, identical in both cases.
+  ctx.shadowColor = 'rgba(16,11,7,.68)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 3.5;
   ctx.beginPath();
-  ctx.moveTo(-h * .15, 0);
-  ctx.lineTo(-h * .15, y(.11));
-  ctx.lineTo(-h * .38, y(.16));
-  ctx.quadraticCurveTo(-h * .92, y(.24), -h * .92, y(.42));
-  ctx.bezierCurveTo(-h * .92, y(.64), -h * .46, y(.79), -h * .22, y(.91));
-  ctx.lineTo(-h * .28, y(.935));
-  ctx.lineTo(0, -length);
-  ctx.lineTo(h * .28, y(.935));
-  ctx.lineTo(h * .22, y(.91));
-  ctx.bezierCurveTo(h * .46, y(.79), h * .92, y(.64), h * .92, y(.42));
-  ctx.quadraticCurveTo(h * .92, y(.24), h * .38, y(.16));
-  ctx.lineTo(h * .15, y(.11));
-  ctx.lineTo(h * .15, 0);
-  ctx.closePath();
-  const metal = ctx.createLinearGradient(-h, 0, h, 0);
-  [0, .14, .30, .46, .67, 1].forEach((p, i) => metal.addColorStop(p, colours[i]));
-  ctx.shadowColor = '#19120cc4';
-  ctx.shadowBlur = 7;
-  ctx.shadowOffsetX = 4;
-  ctx.shadowOffsetY = 5;
-  ctx.fillStyle = metal;
-  ctx.fill();
+  ctx.arc(0, 0, br + 1.2, 0, Math.PI * 2);
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#221d18';
+  ctx.stroke();
   ctx.shadowColor = 'transparent';
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = '#1d1813e6';
-  ctx.stroke();
-  ctx.save();
-  ctx.clip();
+
+  if (raster) {
+    try {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(0.5, br - .6), 0, Math.PI * 2);
+      ctx.clip();
+      const size = Math.min(raster.width, raster.height);
+      ctx.drawImage(raster, (raster.width - size) / 2, (raster.height - size) / 2, size, size,
+        -br, -br, 2 * br, 2 * br);
+      ctx.restore();
+    } catch (_) {
+      if (onImageError) onImageError();
+      raster = null;
+    }
+  }
+
+  if (!raster) {
+    // Darkened enamel disc, then the monogram.
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(0.5, br - .6), 0, Math.PI * 2);
+    const face = ctx.createRadialGradient(-br * .3, -br * .35, br * .1, 0, 0, br);
+    face.addColorStop(0, '#4a3d31');
+    face.addColorStop(.72, '#2b231c');
+    face.addColorStop(1, '#191410');
+    ctx.fillStyle = face;
+    ctx.fill();
+    ctx.font = monogramFontSize(br, initials) + 'px ' + font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#eddfc2';
+    ctx.shadowColor = 'rgba(0,0,0,.55)';
+    ctx.shadowBlur = 1.5;
+    ctx.fillText(initials, 0, br * .04);
+    ctx.shadowColor = 'transparent';
+  }
+
+  // Bright bevel inside the dark rim, so the face reads as a set stone.
+  const rim = ctx.createLinearGradient(-br, -br, br, br);
+  rim.addColorStop(0, '#e8e1d2');
+  rim.addColorStop(.45, '#8b8478');
+  rim.addColorStop(1, '#34302b');
   ctx.beginPath();
-  ctx.moveTo(-h * .70, y(.34));
-  ctx.bezierCurveTo(-h * .74, y(.55), -h * .35, y(.76), -h * .12, y(.92));
-  ctx.strokeStyle = '#f2ead69c';
-  ctx.lineWidth = 1.1;
+  ctx.arc(0, 0, br + .6, 0, Math.PI * 2);
+  ctx.lineWidth = 1.9;
+  ctx.strokeStyle = rim;
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(h * .62, y(.32));
-  ctx.bezierCurveTo(h * .74, y(.55), h * .35, y(.77), h * .12, y(.92));
-  ctx.strokeStyle = '#15100cb5';
-  ctx.lineWidth = 1.35;
+  ctx.arc(0, 0, Math.max(0, br - .9), 0, Math.PI * 2);
+  ctx.lineWidth = .95;
+  ctx.strokeStyle = '#1b1612cf';
   ctx.stroke();
-  ctx.restore();
   ctx.restore();
 }
 
@@ -1386,7 +1412,10 @@ class WizardClockCard extends HTMLElement {
         const handWidth = radius * 0.1;
         const pictureURL = wizards[num].picture || (state && state.attributes && state.attributes.entity_picture);
         const imageEntry = pictureURL && this.portraitCache && this.portraitCache.get(pictureURL);
-        const badgeRadius = imageEntry && imageEntry.status !== 'error' ? handWidth * 0.8 : 0;
+        // Every cottage hand carries a locket, so its clearance is reserved
+        // before any picture loads. Classic keeps the old conditional radius.
+        const hasPicture = !!(imageEntry && imageEntry.status !== 'error');
+        const badgeRadius = this.skin === 'cottage' ? handWidth * 0.8 : (hasPicture ? handWidth * 0.8 : 0);
         //var location = locations.indexOf(wizards[num].location) + ((num-((wizards.length-1)/2)) / wizards.length * 0.75);
         location = location * Math.PI / locations.length * 2;
         const handLength = this.handLimitAtAngle(radius, location, badgeRadius, locations);
@@ -1503,6 +1532,13 @@ class WizardClockCard extends HTMLElement {
     return sum % 2 ? "pewter" : "steel";
   }
 
+  // Up to two initials, taken from the configured name.
+  initialsFor(name) {
+    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return '?';
+    return words.slice(0, 2).map(word => word[0].toUpperCase()).join('');
+  }
+
   inkColour() {
     if (this.skin === "cottage") return (this.skinPalette && this.skinPalette.ink) || "#2a2018";
     return getComputedStyle(document.documentElement).getPropertyValue('--primary-text-color');
@@ -1512,77 +1548,15 @@ class WizardClockCard extends HTMLElement {
     if (this.skin === "cottage") {
       const metal = this.metalFor(wizard);
       const br = badgeRadius || width * 0.8;
+      const raster = portrait ? this.rasterizePortrait(portrait) : null;
       if (phase !== 'details') {
-        const shapeRaster = portrait ? this.rasterizePortrait(portrait) : null;
-        if (shapeRaster) gothicHand(ctx, pos, length, width, br, metal);
-        else gothicBlade(ctx, pos, length, width, metal);
+        gothicHand(ctx, pos, length, width, br, metal);
         if (phase === 'shape') return;
       }
-      // A visible portrait replaces the name. A missing, loading or failed
-      // picture keeps the name on the hand, exactly as before the skin.
-      const raster = portrait ? this.rasterizePortrait(portrait) : null;
-      let showPortrait = !!raster;
-      if (showPortrait) {
-        ctx.save();
-        ctx.translate(Math.sin(pos) * length, -Math.cos(pos) * length);
-        ctx.beginPath();
-        ctx.arc(0, 0, br, 0, 2 * Math.PI);
-        ctx.clip();
-        const size = Math.min(raster.width, raster.height);
-        try {
-          ctx.drawImage(raster, (raster.width - size) / 2, (raster.height - size) / 2, size, size,
-            -br, -br, 2 * br, 2 * br);
-        } catch (_) {
-          this.portraitRasters.set(portrait, null); // Keep the name if drawing fails.
-          showPortrait = false;
-        } finally {
-          ctx.restore();
-        }
-      }
-      if (showPortrait) {
-        // Stepped forged bezel, drawn in the unrotated frame so the face stays upright.
-        ctx.save();
-        ctx.translate(Math.sin(pos) * length, -Math.cos(pos) * length);
-        ctx.shadowColor = 'rgba(16,11,7,.68)';
-        ctx.shadowBlur = 5;
-        ctx.shadowOffsetX = 2;
-        ctx.shadowOffsetY = 3.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, br + 1.2, 0, Math.PI * 2);
-        ctx.lineWidth = 3.2;
-        ctx.strokeStyle = '#221d18';
-        ctx.stroke();
-        ctx.shadowColor = 'transparent';
-        const rim = ctx.createLinearGradient(-br, -br, br, br);
-        rim.addColorStop(0, '#e8e1d2');
-        rim.addColorStop(.45, '#8b8478');
-        rim.addColorStop(1, '#34302b');
-        ctx.beginPath();
-        ctx.arc(0, 0, br + .6, 0, Math.PI * 2);
-        ctx.lineWidth = 1.9;
-        ctx.strokeStyle = rim;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(0, br - .9), 0, Math.PI * 2);
-        ctx.lineWidth = .95;
-        ctx.strokeStyle = '#1b1612cf';
-        ctx.stroke();
-        ctx.restore();
-      } else {
-        ctx.save();
-        ctx.rotate(pos);
-        ctx.font = width * this.fontScale + "px " + this.selectedFont;
-        ctx.fillStyle = '#f7eedb';
-        ctx.shadowColor = '#160f08';
-        ctx.shadowBlur = 3;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.translate(0, -length / 2);
-        ctx.rotate(Math.PI / 2);
-        if (pos < Math.PI && pos >= 0) ctx.rotate(Math.PI);
-        ctx.fillText(wizard, 0, 0);
-        ctx.restore();
-      }
+      // Same hand and same locket either way: the portrait, or the person's
+      // initials in the setting where the portrait would sit.
+      cottageLocket(ctx, pos, length, br, raster, this.initialsFor(wizard),
+        this.selectedFont, () => this.portraitRasters.set(portrait, null));
       return;
     }
     if (phase !== 'details') {
