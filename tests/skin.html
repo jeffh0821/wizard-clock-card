@@ -116,6 +116,7 @@ window.metrics = function () {
   const hands = [];
   const arcs = [];
   let recording = false, subpaths = 0, subpathsMax = 0, fills = 0, evenodd = 0, fillRects = 0, maxY = 0;
+  let plateDrawn = 0;
 
   const original = {
     beginPath: ctx.beginPath, moveTo: ctx.moveTo, lineTo: ctx.lineTo,
@@ -138,6 +139,12 @@ window.metrics = function () {
   ctx.fillRect = function (...a) { if (recording) fillRects++; return original.fillRect.apply(this, a); };
   ctx.fillText = function (text, ...rest) { texts[text] = (texts[text] || 0) + 1; return original.fillText.call(this, text, ...rest); };
   ctx.arc = function (x, y, r, ...rest) { arcs.push(r); return original.arc.call(this, x, y, r, ...rest); };
+  // The baked plate is the only image far larger than a 96px portrait.
+  const originalImage = ctx.drawImage;
+  ctx.drawImage = function (image, ...rest) {
+    if (image && image.naturalWidth >= 512) plateDrawn++;
+    return originalImage.call(this, image, ...rest);
+  };
 
   const shaped = {hand: window.gothicHand};
   window.gothicHand = function (c, pos, length, width, br, metal) {
@@ -156,6 +163,8 @@ window.metrics = function () {
 
   return {
     skin: card.skin,
+    plateDrawn,
+    usePlate: card.usePlate,
     texts,
     hands,
     arcs,

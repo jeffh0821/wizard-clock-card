@@ -237,6 +237,34 @@ test('depth_step: 0 keeps crowded hands at one depth', async () => {
   });
 });
 
+test('the baked photographic plate is the dial, and the hands stay drawn', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      await window.boot({}, 'all');
+      const m = window.metrics();
+      return {plateDrawn: m.plateDrawn, usePlate: m.usePlate, hands: m.hands.length,
+        kinds: m.hands.map(h => h.kind), drawnPortraits: m.portraits};
+    })()`);
+    assert.equal(result.usePlate, true);
+    assert.equal(result.plateDrawn, 1, 'the photographic plate must be the dial face');
+    assert.equal(result.hands, 4);
+    assert.ok(result.kinds.every(kind => kind === 'gothic'), 'the hands are still drawn, not baked');
+  });
+});
+
+test('plate: false falls back to the drawn parchment dial', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      await window.boot({plate: false}, 'all');
+      const m = window.metrics();
+      return {plateDrawn: m.plateDrawn, usePlate: m.usePlate, hands: m.hands.length};
+    })()`);
+    assert.equal(result.usePlate, false);
+    assert.equal(result.plateDrawn, 0, 'no plate image is drawn when it is switched off');
+    assert.equal(result.hands, 4, 'the hands do not depend on the dial source');
+  });
+});
+
 test('label layout from zoneLayout survives the skin (long labels still wrap)', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {

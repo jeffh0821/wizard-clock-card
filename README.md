@@ -23,7 +23,7 @@ I decided to make it public so that other (more skillful) people could make use 
 * "Lost" and "Travelling" state text can be customised
 * Supports right-to-left (RTL) languages like Hebrew and other RTL languages
 * Shows a person's picture at the tip of their hand when their entity has one, and their initials in the same locket when it doesn't
-* "Cottage" skin (default): forged gothic hands with engraved filigree, tarnish and cast shadows, a pierced bronze rosette, and an aged parchment dial with fibre grain, stains and a painted rim — all drawn on the canvas
+* "Cottage" skin (default): a photographic parchment dial, forged gothic hands with engraved filigree, tarnish and cast shadows, and a pierced bronze rosette
 
 
 ## Installation
@@ -69,6 +69,7 @@ Use this repository as a custom repository in HACS.
 
 * skin (optional): `cottage` (default) draws the forged gothic hands on an aged parchment dial; `classic` keeps the original flat card rendering
 * parchment_colour, ink_colour, rim_colour, brass_colour (optional): override the cottage skin's parchment, label ink, painted rim and brass band
+* plate (optional): the cottage skin uses a photographic dial plate baked into the card. Set `plate: false` to draw the parchment procedurally instead (a smaller, synthetic dial).
 * depth_step (optional): how far each crowding hand is pulled toward the hub, as a fraction of the radius. Defaults to `0.10`; `0` keeps everyone at one depth. Hands sharing a label, or bearings within about 10 degrees, step back one behind the other instead of stacking, and are painted longest-first so the nearer hand overlaps the further one.
 * line_step (optional): spacing between wrapped location lines, as a multiple of the measured line height. Defaults to `0.85` (tight); `1.2` reproduces the original airy spacing. Clamped to 0.7–1.3.
 * A person's `entity_picture` (or a per-wizard `picture`) is drawn as an upright portrait at the tip of their hand. When a picture is missing, still loading or fails to load, the same locket shows the person's initials instead — the hand keeps its shape and length either way.
