@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baked dial plate preview</title>
+<style>
+body{margin:0;background:#e9e4d9;font:14px/1.5 system-ui,sans-serif;color:#2c2620}
+main{max-width:1080px;margin:auto;padding:24px}
+h1{font:400 26px/1.2 Georgia,serif;margin:8px 0 4px}
+p{margin:0 0 18px;color:#5f5b51;max-width:760px}
+.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+figure{margin:0;background:#faf7ef;border:1px solid #d3cab7;border-radius:12px;padding:12px}
+figcaption{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6d6b5e;margin-top:8px}
+@media(max-width:820px){.layout{grid-template-columns:1fr}}
+</style>
+<script src="../wizard-clock-card.js"></script>
+</head>
+<body>
+<main>
+<h1>Baked photographic plate vs. drawn parchment</h1>
+<p>Same card, same hands, same lockets, same labels. The left dial is drawn procedurally by the shipped code. The right dial is a generated photographic plate used as the face, with everything else unchanged.</p>
+<div class="layout">
+  <figure><wizard-clock-card id="drawn"></wizard-clock-card><figcaption>Drawn (shipped)</figcaption></figure>
+  <figure><wizard-clock-card id="baked"></wizard-clock-card><figcaption>Baked plate</figcaption></figure>
+</div>
+</main>
+<script>
+const PEOPLE = [
+  {entity: 'person.ella', name: 'Elle', state: 'Home'},
+  {entity: 'person.jeff', name: 'Jeff', state: 'Work'},
+  {entity: 'person.kelly', name: 'Kelly', state: 'The Ancient Library'},
+  {entity: 'person.ryan', name: 'Ryan', state: 'School'}
+];
+function portrait(colour) {
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">` +
+    `<rect width="96" height="96" fill="${colour}"/><circle cx="48" cy="38" r="20" fill="#f0d9bd"/>` +
+    `<rect x="24" y="62" width="48" height="34" rx="10" fill="#f0d9bd"/></svg>`);
+}
+const COLOURS = ['#6b4f3a', '#3d5a45', '#5a4152', '#4a4f6b'];
+const states = {};
+PEOPLE.forEach((person, index) => {
+  states[person.entity] = {state: person.state, attributes: {entity_picture: portrait(COLOURS[index])}};
+});
+
+const config = {
+  wizards: PEOPLE.map(person => ({entity: person.entity, name: person.name})),
+  lost: 'Mortal Peril',
+  width: 440
+};
+
+const drawn = document.getElementById('drawn');
+const baked = document.getElementById('baked');
+window.cards = {drawn, baked};
+
+drawn.setConfig(config);
+drawn.hass = {states};
+
+const plate = new Image();
+plate.src = 'plate.webp';
+window.plateReady = new Promise((resolve, reject) => {
+  plate.onload = resolve;
+  plate.onerror = () => reject(new Error('plate.webp not found'));
+});
+
+baked.setConfig(config);
+const drawFaceOriginal = baked.drawFace.bind(baked);
+baked.drawFace = function (ctx, radius) {
+  if (!plate.complete || !plate.naturalWidth) { drawFaceOriginal(ctx, radius); return; }
+  ctx.save();
+  ctx.shadowColor = 'transparent';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+  ctx.clip();
+  const span = radius * 2.008;
+  ctx.drawImage(plate, -span / 2, -span / 2, span, span);
+  ctx.restore();
+  if (typeof cottageRosette === 'function') cottageRosette(ctx, radius);
+};
+baked.hass = {states};
+
+window.render = async function () {
+  await window.plateReady.catch(() => {});
+  await document.fonts.ready;
+  await new Promise(done => setTimeout(done, 900));
+  for (const card of [drawn, baked]) {
+    card.currentstate.forEach((item, index) => {
+      item.pos = card.targetstate[index].pos;
+      item.length = card.targetstate[index].length;
+    });
+    if (card.lastframe) cancelAnimationFrame(card.lastframe);
+    card.lastframe = 0;
+    card.drawClock();
+  }
+  return true;
+};
+</script>
+</body>
+</html>
