@@ -59,7 +59,8 @@ test('a missing picture gets the same hand with initials in the locket', async (
       assert.ok(hand.evenodd >= 1, 'it keeps the pierced tracery too');
     }
     for (const initials of ['E', 'J', 'K', 'R']) {
-      assert.equal(result.texts[initials], 1, `expected the monogram ${initials} exactly once`);
+      // Drawn three times: the dark bite, the cream face, the lit lip.
+      assert.ok(result.texts[initials] >= 1, `expected the monogram ${initials} to be drawn`);
     }
     for (const name of ['Elle', 'Jeff', 'Kelly', 'Ryan']) {
       assert.equal(result.texts[name], undefined, 'the full name must not be drawn on the hand');
@@ -74,7 +75,7 @@ test('a picture that fails to load degrades to its monogram, per person', async 
       return window.metrics();
     })()`);
     assert.equal(result.portraits[1], false, 'the broken URL must not produce a portrait');
-    assert.equal(result.texts.J, 1, 'the failed picture falls back to its initials');
+    assert.ok(result.texts.J >= 1, 'the failed picture falls back to its initials');
     assert.equal(result.texts.E, undefined, 'a loaded picture still shows no initials');
     assert.equal(result.hands.filter(hand => hand.kind === 'gothic').length, 4);
   });
@@ -195,6 +196,44 @@ test('line_step is configurable and clamped to a readable range', async () => {
       return values;
     })()`);
     assert.deepEqual(result, [0.7, 0.85, 1.2, 0.85]);
+  });
+});
+
+test('hands crowding one label separate in depth and paint back to front', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      await window.boot({}, 'all');
+      await window.gather('Home');
+      window.freeze();
+      const m = window.metrics();
+      return {
+        ranks: window.card.targetstate.map(target => target.depthRank),
+        lengths: m.hands.map(hand => +hand.length.toFixed(1)),
+        zones: window.card.targetstate.map(target => window.card.zones[target.zoneIndex])
+      };
+    })()`);
+    assert.deepEqual(new Set(result.zones).size, 1, 'the fixture puts everyone in one place');
+    assert.deepEqual(result.ranks.slice().sort((a, b) => a - b), [0, 1, 2, 3], 'each hand gets its own depth');
+    const lengths = result.lengths;
+    assert.equal(new Set(lengths).size, 4, `all four hands sit at different depths: ${lengths}`);
+    for (let i = 1; i < lengths.length; i++) {
+      assert.ok(lengths[i] <= lengths[i - 1],
+        `paint order must run longest first, got ${lengths}`);
+    }
+  });
+});
+
+test('depth_step: 0 keeps crowded hands at one depth', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      await window.boot({depth_step: 0}, 'all');
+      await window.gather('Home');
+      window.freeze();
+      return {lengths: window.metrics().hands.map(hand => +hand.length.toFixed(1)),
+        factor: window.card.depthStepFactor};
+    })()`);
+    assert.equal(result.factor, 0);
+    assert.equal(new Set(result.lengths).size, 1, 'stagger disabled means one depth');
   });
 });
 
