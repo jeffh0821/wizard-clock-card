@@ -265,6 +265,38 @@ test('plate: false falls back to the drawn parchment dial', async () => {
   });
 });
 
+test('label ink stops inside the parchment, clear of the rim or plate moulding', async () => {
+  await run(async page => {
+    const result = await page.evaluate(`(async () => {
+      const out = {};
+      for (const [name, config] of [['plate', {}], ['drawn', {plate: false}]]) {
+        await window.boot(config, 'all');
+        window.freeze();
+        const card = window.card;
+        out[name] = {
+          radius: card.radius,
+          margin: card.labelMargin,
+          baselines: (card.zoneLayout || []).map(zone => zone && zone.inkGeometry
+            ? +zone.inkGeometry.outerBaseline.toFixed(2) : null).filter(value => value !== null)
+        };
+      }
+      return out;
+    })()`);
+    // The photographic plate's moulding is the tightest constraint: its face
+    // ends near 0.94 of the canvas radius.
+    assert.ok(result.plate.margin >= 0.08, `plate margin ${result.plate.margin} is too small`);
+    for (const baseline of result.plate.baselines) {
+      assert.ok(baseline <= result.plate.radius * 0.94,
+        `label baseline ${baseline} reaches past the plate's parchment (${(result.plate.radius * 0.94).toFixed(1)})`);
+    }
+    assert.ok(result.drawn.margin < result.plate.margin,
+      'the drawn dial can afford a smaller margin than the plate');
+    for (const baseline of result.drawn.baselines) {
+      assert.ok(baseline <= result.drawn.radius * 0.97, 'drawn labels stay inside the rim');
+    }
+  });
+});
+
 test('label layout from zoneLayout survives the skin (long labels still wrap)', async () => {
   await run(async page => {
     const result = await page.evaluate(`(async () => {

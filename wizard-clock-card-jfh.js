@@ -357,7 +357,7 @@ function cottageSprig(ctx, r, angle) {
 function cottageRosette(ctx, r) {
   ctx.save();
   ctx.globalAlpha = .92;
-  const outer = r * .19, inner = r * .120;
+  const outer = r * .128, inner = r * .082;
 
   ctx.shadowColor = 'rgba(24,15,7,.5)';
   ctx.shadowBlur = 11;
@@ -376,11 +376,11 @@ function cottageRosette(ctx, r) {
   ctx.closePath();
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4;
-    ctx.moveTo(Math.sin(a) * r * .068, -Math.cos(a) * r * .068);
-    ctx.quadraticCurveTo(Math.sin(a - .14) * r * .122, -Math.cos(a - .14) * r * .122,
-      Math.sin(a) * r * .168, -Math.cos(a) * r * .168);
-    ctx.quadraticCurveTo(Math.sin(a + .14) * r * .122, -Math.cos(a + .14) * r * .122,
-      Math.sin(a) * r * .068, -Math.cos(a) * r * .068);
+    ctx.moveTo(Math.sin(a) * r * .046, -Math.cos(a) * r * .046);
+    ctx.quadraticCurveTo(Math.sin(a - .14) * r * .082, -Math.cos(a - .14) * r * .082,
+      Math.sin(a) * r * .113, -Math.cos(a) * r * .113);
+    ctx.quadraticCurveTo(Math.sin(a + .14) * r * .082, -Math.cos(a + .14) * r * .082,
+      Math.sin(a) * r * .046, -Math.cos(a) * r * .046);
     ctx.closePath();
   }
   const bronze = ctx.createRadialGradient(-outer * .35, -outer * .4, r * .02, 0, 0, outer);
@@ -429,12 +429,12 @@ function cottageRosette(ctx, r) {
   ctx.strokeStyle = '#2a1f12d0';
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, r * .112, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * .076, 0, Math.PI * 2);
   ctx.lineWidth = .85;
   ctx.strokeStyle = '#d8b57a70';
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, r * .118, Math.PI * 1.05, Math.PI * 1.45);
+  ctx.arc(0, 0, r * .081, Math.PI * 1.05, Math.PI * 1.45);
   ctx.lineWidth = .8;
   ctx.strokeStyle = 'rgba(255,244,214,.55)';
   ctx.stroke();
@@ -888,8 +888,8 @@ function cottageHinge(ctx, r) {
   ctx.shadowOffsetX = 2.5;
   ctx.shadowOffsetY = 3.5;
   ctx.beginPath();
-  ctx.arc(0, 0, r * .064, 0, Math.PI * 2);
-  const cap = ctx.createLinearGradient(-r * .06, -r * .06, r * .06, r * .06);
+  ctx.arc(0, 0, r * .044, 0, Math.PI * 2);
+  const cap = ctx.createLinearGradient(-r * .042, -r * .042, r * .042, r * .042);
   cap.addColorStop(0, '#e0dad0');
   cap.addColorStop(.4, '#6d6860');
   cap.addColorStop(1, '#24211e');
@@ -900,13 +900,13 @@ function cottageHinge(ctx, r) {
   ctx.strokeStyle = '#1b1713';
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, r * .045, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * .031, 0, Math.PI * 2);
   ctx.lineWidth = 1;
   ctx.strokeStyle = '#bfb7a8b0';
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, r * .030, 0, Math.PI * 2);
-  const boss = ctx.createLinearGradient(-r * .03, -r * .03, r * .03, r * .03);
+  ctx.arc(0, 0, r * .021, 0, Math.PI * 2);
+  const boss = ctx.createLinearGradient(-r * .021, -r * .021, r * .021, r * .021);
   boss.addColorStop(0, '#dfc084');
   boss.addColorStop(.5, '#7d5e35');
   boss.addColorStop(1, '#3e2d18');
@@ -916,7 +916,7 @@ function cottageHinge(ctx, r) {
   ctx.strokeStyle = '#241b10';
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, r * .012, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * .009, 0, Math.PI * 2);
   ctx.fillStyle = '#ead4a4';
   ctx.fill();
   ctx.restore();
@@ -1067,6 +1067,16 @@ class WizardClockCard extends HTMLElement {
     // back to the drawn parchment.
     this.usePlate = config.plate === false ? false : true;
 
+    // Fraction of the radius kept clear at the rim. The photographic plate's
+    // moulding eats more of the edge than the drawn dial does, so its labels
+    // sit further in; without this the glyphs run onto the brass.
+    const marginSetting = config.label_margin === undefined
+      ? (this.usePlate ? 0.085 : 0.045)
+      : Number(config.label_margin);
+    this.labelMargin = Number.isFinite(marginSetting)
+      ? Math.min(0.25, Math.max(0.02, marginSetting))
+      : 0.045;
+
     const step = config.line_step === undefined ? 0.85 : Number(config.line_step);
     this.lineStepFactor = Number.isFinite(step) ? Math.min(1.3, Math.max(0.7, step)) : 0.85;
     this.min_location_slots = this.config.min_location_slots ? this.config.min_location_slots : 0;
@@ -1178,7 +1188,7 @@ class WizardClockCard extends HTMLElement {
       return glyphs;
     });
     ctx.restore();
-    const margin = Math.max(radius * 0.04, 2);
+    const margin = Math.max(radius * (this.labelMargin || 0.045), 2);
     const outerLimit = Math.max(0, radius - margin);
     const outerLine = lines[reverseRadialOrder ? lines.length - 1 : 0] || [];
     let outerBaseline = outerLimit;
