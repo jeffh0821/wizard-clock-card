@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wizard clock skin harness</title>
+<style>body{margin:0;background:#efe9dc;font:14px system-ui,sans-serif}wizard-clock-card{display:block;width:560px}</style>
+<script src="../wizard-clock-card.js"></script>
+</head>
+<body>
+<wizard-clock-card id="clock"></wizard-clock-card>
+<script>
+const PEOPLE = [
+  {entity: 'person.ella', name: 'Elle', state: 'Home'},
+  {entity: 'person.jeff', name: 'Jeff', state: 'Work'},
+  {entity: 'person.kelly', name: 'Kelly', state: 'The Ancient Library'},
+  {entity: 'person.ryan', name: 'Ryan', state: 'School'}
+];
+
+// Small inline portraits with explicit pixel dimensions: a viewBox-only SVG
+// becomes the canvas viewport when rasterised and would clip.
+function portrait(colour) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">` +
+    `<rect width="96" height="96" fill="${colour}"/>` +
+    `<circle cx="48" cy="38" r="20" fill="#f0d9bd"/>` +
+    `<rect x="24" y="62" width="48" height="34" rx="10" fill="#f0d9bd"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+const COLOURS = ['#6b4f3a', '#3d5a45', '#5a4152', '#4a4f6b'];
+
+const card = document.getElementById('clock');
+window.card = card;
+
+function statesFor(mode) {
+  const out = {};
+  PEOPLE.forEach((person, index) => {
+    const attributes = {};
+    const has = mode !== 'none' && !(mode === 'mixed' && index === 3);
+    if (has) attributes.entity_picture = portrait(COLOURS[index]);
+    if (mode === 'broken' && index === 1) attributes.entity_picture = 'missing/not-a-file.svg';
+    out[person.entity] = {state: person.state, attributes};
+  });
+  return out;
+}
+
+window.boot = function (config, mode) {
+  card.setConfig(Object.assign({
+    wizards: PEOPLE.map(person => ({entity: person.entity, name: person.name})),
+    lost: 'Mortal Peril',
+    width: 500
+  }, config || {}));
+  card.hass = {states: statesFor(mode || 'all')};
+  return new Promise(resolve => {
+    const settle = () => {
+      Promise.all([
+        document.fonts.ready,
+        new Promise(done => setTimeout(done, 900))
+      ]).then(() => requestAnimationFrame(() => resolve(true)));
+    };
+    settle();
+  });
+};
+
+window.reconfigure = function (mode) {
+  card.hass = {states: statesFor(mode)};
+  return new Promise(resolve => setTimeout(() => requestAnimationFrame(() => resolve(true)), 900));
+};
+
+// Move one person to an arbitrary location without touching their picture.
+window.setState = function (entity, location) {
+  const states = JSON.parse(JSON.stringify(statesFor('all')));
+  if (states[entity]) states[entity].state = location;
+  card.hass = {states};
+  return new Promise(resolve => setTimeout(() => requestAnimationFrame(() => resolve(true)), 900));
+};
+
+window.freeze = function () {
+  card.currentstate.forEach((item, index) => {
+    item.pos = card.targetstate[index].pos;
+    item.length = card.targetstate[index].length;
+  });
+  if (card.lastframe) cancelAnimationFrame(card.lastframe);
+  card.lastframe = 0;
+};
+
+window.metrics = function () {
+  window.freeze();
+  const ctx = card.ctx;
+  const names = Object.fromEntries(PEOPLE.map(person => [person.name, 0]));
+  const hands = [];
+  const arcs = [];
+  let recording = false, subpaths = 0, fills = 0, evenodd = 0, fillRects = 0, maxY = 0;
+
+  const original = {
+    beginPath: ctx.beginPath, moveTo: ctx.moveTo, lineTo: ctx.lineTo,
+    bezierCurveTo: ctx.bezierCurveTo, quadraticCurveTo: ctx.quadraticCurveTo,
+    fill: ctx.fill, fillRect: ctx.fillRect, fillText: ctx.fillText, arc: ctx.arc
+  };
+  const track = y => { if (recording && -y > maxY) maxY = -y; };
+
+  ctx.beginPath = function (...a) { if (recording) subpaths = 0; return original.beginPath.apply(this, a); };
+  ctx.moveTo = function (x, y) { if (recording) subpaths++; track(y); return original.moveTo.call(this, x, y); };
+  ctx.lineTo = function (x, y) { track(y); return original.lineTo.call(this, x, y); };
+  ctx.bezierCurveTo = function (x1, y1, x2, y2, x, y) {
+    track(y1); track(y2); track(y); return original.bezierCurveTo.call(this, x1, y1, x2, y2, x, y);
+  };
+  ctx.quadraticCurveTo = function (x1, y1, x, y) { track(y1); track(y); return original.quadraticCurveTo.call(this, x1, y1, x, y); };
+  ctx.fill = function (...a) { if (recording) { fills++; if (a[0] === 'evenodd') evenodd++; } return original.fill.apply(this, a); };
+  ctx.fillRect = function (...a) { if (recording) fillRects++; return original.fillRect.apply(this, a); };
+  ctx.fillText = function (text, ...rest) { if (names[text] !== undefined) names[text]++; return original.fillText.call(this, text, ...rest); };
+  ctx.arc = function (x, y, r, ...rest) { arcs.push(r); return original.arc.call(this, x, y, r, ...rest); };
+
+  const shaped = {hand: window.gothicHand, blade: window.gothicBlade};
+  window.gothicHand = function (c, pos, length, width, br, metal) {
+    recording = true; subpaths = 0; fills = 0; evenodd = 0; fillRects = 0; maxY = 0;
+    const out = shaped.hand.apply(this, arguments);
+    recording = false;
+    hands.push({kind: 'gothic', length, width, badgeRadius: br, subpaths, fills, evenodd, fillRects, maxY, metal});
+    return out;
+  };
+  window.gothicBlade = function (c, pos, length, width, metal) {
+    recording = true; subpaths = 0; fills = 0; evenodd = 0; fillRects = 0; maxY = 0;
+    const out = shaped.blade.apply(this, arguments);
+    recording = false;
+    hands.push({kind: 'blade', length, width, badgeRadius: 0, subpaths, fills, evenodd, fillRects, maxY, metal});
+    return out;
+  };
+
+  card.drawClock();
+
+  window.gothicHand = shaped.hand;
+  window.gothicBlade = shaped.blade;
+  Object.assign(ctx, original);
+
+  return {
+    skin: card.skin,
+    names,
+    hands,
+    arcs,
+    radius: card.radius,
+    zones: card.zones.slice(),
+    hasLayout: !!(card.zoneLayout && card.zoneLayout.length),
+    layout: (card.zoneLayout || []).map(zone => zone ? {fontSize: zone.fontSize, lines: zone.lines.length, lineHeight: zone.lineHeight} : null),
+    portraits: card.targetstate.map(target => !!target.portrait)
+  };
+};
+</script>
+</body>
+</html>

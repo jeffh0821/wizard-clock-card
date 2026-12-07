@@ -1,0 +1,7 @@
+# Chromium profiles and sockets created by the browser test harness
+.browser-*/
+.t-*/
+# Local deployment scratch
+live-current.js
+*.bak
+commit-msg.txt

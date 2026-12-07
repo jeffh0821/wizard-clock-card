@@ -22,6 +22,8 @@ I decided to make it public so that other (more skillful) people could make use 
 * Hands animate fairly smoothly between states
 * "Lost" and "Travelling" state text can be customised
 * Supports right-to-left (RTL) languages like Hebrew and other RTL languages
+* Shows a person's picture at the tip of their hand when their entity has one; a visible picture replaces the name
+* "Cottage" skin (default): forged gothic hands, pierced bronze rosette and an aged parchment dial drawn on the canvas
 
 
 ## Installation
@@ -62,6 +64,22 @@ Use this repository as a custom repository in HACS.
 * lost (optional): text to display when an entity is lost, defaults to "Lost". 
 * travelling (optional): text to display when an entity is travelling, defaults to "Travelling"
 * width (optional): set the width (and therefore height, as it is always a circle) of the clock in pixels. Defaults to 500 if not set.
+
+### Skins and portraits
+
+* skin (optional): `cottage` (default) draws the forged gothic hands on an aged parchment dial; `classic` keeps the original flat card rendering
+* parchment_colour, ink_colour, rim_colour, brass_colour (optional): override the cottage skin's parchment, label ink, painted rim and brass band
+* A person's `entity_picture` (or a per-wizard `picture`) is drawn as an upright portrait at the tip of their hand. When a picture is visible the hand carries no name; when a picture is missing, still loading or fails to load, the name stays on the hand.
+
+```
+type: 'custom:wizard-clock-card'
+skin: cottage            # default; use classic for the original look
+parchment_colour: '#e6d3a8'
+ink_colour: '#2a2018'
+wizards:
+  - entity: person.harry
+    name: Harry
+```
 
 ```
 type: 'custom:wizard-clock-card'
